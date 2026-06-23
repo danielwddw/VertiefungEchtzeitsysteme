@@ -1,0 +1,8 @@
+*.exe
+*.img
+!kernel.img
+*.o
+*.elf
+*.map
+*.log
+.DS_Store

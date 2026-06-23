@@ -1,0 +1,40 @@
+#!/bin/bash
+
+EXE=${1:?Usage: $0 <pfad/zur/app.exe>}
+case "$EXE" in
+  /*) ;;
+  *) EXE="$(pwd)/$EXE" ;;
+esac
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DTB="./bcm2709-rpi-2-b.dtb"
+P=/Users/s91684/r/opt/rtems/7
+PORT=${QEMU_GDB_PORT:-1235}
+
+cd "$SCRIPT_DIR" || exit 1
+
+qemu-system-arm -M raspi2b -m 1G \
+  -serial mon:stdio -nographic -no-reboot \
+  -S -gdb tcp::${PORT} &
+
+QEMU_PID=$!
+trap 'kill "$QEMU_PID" 2>/dev/null' EXIT
+sleep 0.5
+
+"$P/bin/arm-rtems7-gdb" -batch \
+  -iex "set auto-load safe-path /" \
+  -ex "file \"$EXE\"" \
+  -ex "target remote :${PORT}" \
+  -ex "thread 1" \
+  -ex "set scheduler-locking on" \
+  -ex "load" \
+  -ex "restore ${DTB} binary &bsp_fdt_blob" \
+  -ex "tbreak rpi_video_init" \
+  -ex "continue" \
+  -ex "restore ${DTB} binary &bsp_fdt_blob" \
+  -ex "break _ARM_Exception_default" \
+  -ex "break rtems_fatal" \
+  -ex "continue" \
+  "$EXE"
+
+wait "$QEMU_PID" 2>/dev/null
