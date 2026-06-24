@@ -16,6 +16,7 @@
  *   - Thread B (Prio 15): auf GPIO17-Interrupt warten, GPIO18 togglen
  *   - Thread C (Prio 20): Sekundentakt, Konsolenausgabe
  *   - Thread UART (Prio 25): Blinkintervall ueber serielle Eingabe setzen
+ *   - Thread SIM (optional): simuliert in QEMU die Drahtbruecke GPIO4 -> GPIO17
  *
  * Build:
  *   Siehe README.md. Die Anwendung wird fuer den BSP arm/raspberrypi2
@@ -25,10 +26,13 @@
 #include <rtems.h>
 #include <rtems/bspIo.h>        /* printk() */
 #include <bsp/gpio.h>           /* rtems_gpio_* */
+#include <errno.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <termios.h>
+#include <unistd.h>
 
 /* =========================================================================
  * Prototype definition
@@ -43,10 +47,18 @@ rtems_task Init(rtems_task_argument arg);
 #define GPIO_LED_B          18      /**< GPIO-Pin für LED B (Toggle) */
 #define GPIO_IRQ_IN         17      /**< GPIO-Pin für Flankenerkennung (Drahtbrücke von GPIO4) */
 
+#ifndef BLINK_INTERVAL_DEFAULT_MS
 #define BLINK_INTERVAL_DEFAULT_MS   500     /**< Standard-Blinkintervall in ms */
+#endif
 #define BLINK_INTERVAL_MIN_MS       1       /**< Minimales Blinkintervall */
 #define BLINK_INTERVAL_MAX_MS       10000   /**< Maximales Blinkintervall */
 #define UART_INPUT_MAX_LEN          16      /**< Maximale Laenge fuer Zahlen-Eingabe */
+
+#ifndef ENABLE_QEMU_BRIDGE_SIM
+#define ENABLE_QEMU_BRIDGE_SIM      0       /**< 1: GPIO4->GPIO17-Bruecke in QEMU simulieren */
+#endif
+
+#define QEMU_BRIDGE_SIM_POLL_MS     1       /**< Abtastintervall fuer die QEMU-Brueckensimulation */
 
 /** Stack-Größe für alle Threads (Bytes) */
 #define THREAD_STACK_SIZE   (16 * 1024)
@@ -54,6 +66,7 @@ rtems_task Init(rtems_task_argument arg);
 /** Task-Prioritäten (kleinerer Wert = höhere Priorität in RTEMS) */
 #define PRIO_THREAD_A       10
 #define PRIO_THREAD_B       15
+#define PRIO_THREAD_SIM     16
 #define PRIO_THREAD_C       20
 #define PRIO_THREAD_UART    25
 
@@ -88,6 +101,9 @@ static rtems_id task_id_a = RTEMS_ID_NONE;
 static rtems_id task_id_b = RTEMS_ID_NONE;
 static rtems_id task_id_c = RTEMS_ID_NONE;
 static rtems_id task_id_uart = RTEMS_ID_NONE;
+#if ENABLE_QEMU_BRIDGE_SIM
+static rtems_id task_id_sim = RTEMS_ID_NONE;
+#endif
 
 /* =========================================================================
  * Hilfsmakro: RTEMS-Returncodes prüfen
@@ -168,6 +184,46 @@ static void uart_print_help(void)
 }
 
 /**
+ * @brief  Schaltet die serielle Eingabe auf Raw/No-Echo.
+ *
+ * Ohne Raw-Mode puffert Termios die Eingabe im kanonischen Line-Mode. Dann
+ * kommen Zeichen erst nach Enter bei der Anwendung an und Terminal-Echo kann
+ * sich mit der sekündlichen Statusausgabe vermischen. Im Raw-Mode liest der
+ * UART-Thread jedes Zeichen direkt und entscheidet selbst, wann etwas auf der
+ * Konsole ausgegeben wird.
+ */
+static void uart_enable_raw_input(void)
+{
+    struct termios tio;
+
+    if (tcgetattr(STDIN_FILENO, &tio) != 0) {
+        printk("[WARN] UART Raw-Mode nicht aktivierbar: tcgetattr errno=%d\n", errno);
+        return;
+    }
+
+    tio.c_iflag &= ~(ICRNL | INLCR | IXON);
+    tio.c_lflag &= ~(ICANON | ECHO | ECHOE | IEXTEN | ISIG);
+    tio.c_cc[VMIN] = 1;
+    tio.c_cc[VTIME] = 0;
+
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &tio) != 0) {
+        printk("[WARN] UART Raw-Mode nicht aktivierbar: tcsetattr errno=%d\n", errno);
+        return;
+    }
+
+    setvbuf(stdin, NULL, _IONBF, 0);
+    printk("[UART] Raw-Mode aktiv: Zeichen werden direkt gelesen, Echo erfolgt kontrolliert\n");
+}
+
+/**
+ * @brief  Liest genau ein Zeichen aus der seriellen Konsole.
+ */
+static int uart_read_char(void)
+{
+    return getchar();
+}
+
+/**
  * @brief  Wert aus einer UART-Zeile auswerten.
  */
 static void uart_handle_line(const char *line)
@@ -245,6 +301,17 @@ static rtems_task thread_a(rtems_task_argument arg)
  * ========================================================================= */
 
 /**
+ * @brief  Meldet eine erkannte fallende Flanke an Thread B.
+ *
+ * Diese Funktion wird sowohl vom echten GPIO17-Interrupt als auch optional von
+ * der QEMU-Brueckensimulation verwendet. Thread B bleibt dadurch unveraendert.
+ */
+static rtems_status_code signal_gpio17_falling_edge(void)
+{
+    return rtems_semaphore_release(sem_gpio17_irq);
+}
+
+/**
  * @brief  GPIO17-ISR fuer fallende Flanken.
  *
  * Die ISR macht bewusst nur das Minimum: Sie signalisiert Thread B per
@@ -254,7 +321,7 @@ static rtems_gpio_irq_state gpio17_isr(void *arg)
 {
     (void)arg;
 
-    (void)rtems_semaphore_release(sem_gpio17_irq);
+    (void)signal_gpio17_falling_edge();
 
     return IRQ_HANDLED;
 }
@@ -298,6 +365,51 @@ static rtems_task thread_b(rtems_task_argument arg)
 
     rtems_task_delete(RTEMS_SELF);
 }
+
+#if ENABLE_QEMU_BRIDGE_SIM
+/* =========================================================================
+ * Thread SIM: QEMU-Brueckensimulation GPIO4 -> GPIO17
+ * ========================================================================= */
+
+/**
+ * @brief  Simuliert fuer QEMU die Drahtbruecke von GPIO4 nach GPIO17.
+ *
+ * QEMU bildet die elektrische Verbindung zwischen zwei GPIO-Pins nicht nach.
+ * Dieser optionale Thread beobachtet deshalb den von Thread A verwalteten
+ * GPIO4-Zustand und signalisiert bei einem Wechsel von AN nach AUS dieselbe
+ * fallende Flanke, die auf echter Hardware ueber GPIO17 eintreffen wuerde.
+ */
+static rtems_task thread_bridge_sim(rtems_task_argument arg)
+{
+    (void)arg;
+
+    bool previous_led_a = false;
+
+    printk("[Thread SIM] gestartet, simuliere GPIO4 -> GPIO17 fuer QEMU\n");
+
+    while (true) {
+        rtems_status_code sc;
+        bool current_led_a;
+
+        sc = rtems_semaphore_obtain(mutex_state, RTEMS_WAIT, RTEMS_NO_TIMEOUT);
+        CHECK_SC(sc, "Thread SIM: mutex obtain");
+        current_led_a = led_a_state;
+        sc = rtems_semaphore_release(mutex_state);
+        CHECK_SC(sc, "Thread SIM: mutex release");
+
+        if (previous_led_a && !current_led_a) {
+            sc = signal_gpio17_falling_edge();
+            CHECK_SC(sc, "Thread SIM: fallende Flanke signalisieren");
+        }
+
+        previous_led_a = current_led_a;
+
+        rtems_task_wake_after(RTEMS_MILLISECONDS_TO_TICKS(QEMU_BRIDGE_SIM_POLL_MS));
+    }
+
+    rtems_task_delete(RTEMS_SELF);
+}
+#endif
 
 /* =========================================================================
  * Thread C: Konsolenausgabe (Sekundentakt)
@@ -367,10 +479,11 @@ static rtems_task thread_uart(rtems_task_argument arg)
     size_t len = 0;
 
     printk("[Thread UART] gestartet\n");
+    uart_enable_raw_input();
     uart_print_help();
 
     while (true) {
-        int c = getchar();
+        int c = uart_read_char();
 
         if (c == EOF) {
             rtems_task_wake_after(RTEMS_MILLISECONDS_TO_TICKS(10));
@@ -379,7 +492,9 @@ static rtems_task thread_uart(rtems_task_argument arg)
 
         if (c == '\r' || c == '\n') {
             line[len] = '\0';
-            printk("\n");
+            if (len > 0) {
+                printk("\n[UART] Eingabe gelesen: %s\n", line);
+            }
             uart_handle_line(line);
             len = 0;
             continue;
@@ -388,7 +503,6 @@ static rtems_task thread_uart(rtems_task_argument arg)
         if (c == '\b' || c == 127) {
             if (len > 0) {
                 len--;
-                printk("\b \b");
             }
             continue;
         }
@@ -429,7 +543,6 @@ static rtems_task thread_uart(rtems_task_argument arg)
         if (c >= '0' && c <= '9') {
             if (len + 1 < sizeof(line)) {
                 line[len++] = (char)c;
-                printk("%c", c);
             } else {
                 printk("\n[UART] Eingabe zu lang\n");
                 len = 0;
@@ -555,6 +668,20 @@ static void create_tasks(void)
     sc = rtems_task_start(task_id_b, thread_b, 0);
     CHECK_SC(sc, "Thread B starten");
 
+#if ENABLE_QEMU_BRIDGE_SIM
+    /* Optionaler QEMU-Simulations-Thread fuer GPIO4 -> GPIO17 */
+    sc = rtems_task_create(
+            rtems_build_name('S', 'I', 'M', 'B'),
+            PRIO_THREAD_SIM,
+            THREAD_STACK_SIZE,
+            RTEMS_DEFAULT_MODES,
+            RTEMS_DEFAULT_ATTRIBUTES,
+            &task_id_sim);
+    CHECK_SC(sc, "Thread SIM erstellen");
+    sc = rtems_task_start(task_id_sim, thread_bridge_sim, 0);
+    CHECK_SC(sc, "Thread SIM starten");
+#endif
+
     /* Thread C */
     sc = rtems_task_create(
             rtems_build_name('T', 'H', 'R', 'C'),
@@ -606,6 +733,9 @@ rtems_task Init(rtems_task_argument arg)
     printk("GPIO4  -> LED A (Blinken, Standard: %u ms)\n", BLINK_INTERVAL_DEFAULT_MS);
     printk("GPIO18 -> LED B (Toggle bei GPIO4 High->Low)\n");
     printk("GPIO17 -> Eingang fuer Flankenerkennung (Drahtbruecke von GPIO4!)\n\n");
+#if ENABLE_QEMU_BRIDGE_SIM
+    printk("[Init] QEMU-Brueckensimulation GPIO4 -> GPIO17 ist AKTIV\n");
+#endif
 
     create_sync_objects();
     gpio_init();
@@ -629,6 +759,7 @@ rtems_task Init(rtems_task_argument arg)
 #define CONFIGURE_MAXIMUM_TASKS             20       /* Init + 4 Threads + Reserve */
 #define CONFIGURE_MAXIMUM_SEMAPHORES        20       /* Mutex + Reserve */
 #define CONFIGURE_MAXIMUM_TIMERS            2
+#define CONFIGURE_EXTRA_TASK_STACKS         (6 * THREAD_STACK_SIZE)
 #define CONFIGURE_INIT_TASK_STACK_SIZE      (8 * 1024)
 #define CONFIGURE_RTEMS_INIT_TASKS_TABLE
 #define CONFIGURE_INIT_TASK_ATTRIBUTES      RTEMS_DEFAULT_ATTRIBUTES

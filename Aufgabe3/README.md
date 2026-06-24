@@ -38,6 +38,7 @@ Die Anwendung nutzt klassische RTEMS-Tasks:
 | --- | ---: | --- |
 | Thread A | 10 | GPIO4 zyklisch ein- und ausschalten |
 | Thread B | 15 | Auf GPIO17-Interrupt warten und GPIO18 toggeln |
+| Thread SIM | 16 | Optional: GPIO4->GPIO17-Bruecke fuer QEMU simulieren |
 | Thread C | 20 | Status jede Sekunde ausgeben |
 | Thread UART | 25 | Blinkintervall ueber serielle Eingabe aendern |
 
@@ -53,6 +54,22 @@ Der Build kann ueber das Makefile gestartet werden:
 ```bash
 make
 ```
+
+Dieser Standard-Build erzeugt `gpio_blink.exe` und `kernel.img` ohne
+QEMU-Brueckensimulation. Das ist der Build fuer den Raspberry Pi.
+
+Fuer eine QEMU-Simulation mit nachgebildeter GPIO4->GPIO17-Drahtbruecke kann
+ein separater Build erzeugt werden:
+
+```bash
+make qemu-sim
+```
+
+Dabei entstehen `gpio_blink_qemu_sim.exe` und `kernel_qemu_sim.img`. In diesem
+Build ist `ENABLE_QEMU_BRIDGE_SIM=1` gesetzt. Ausserdem wird das
+Standardintervall fuer die Simulation auf `750 ms` gesetzt. Dadurch trifft die
+Statusausgabe im Sekundentakt nicht immer dieselbe GPIO4-Phase. Der normale
+Pi-Build bleibt davon getrennt und nutzt weiterhin `500 ms`.
 
 Alternativ kann der Build manuell ausgefuehrt werden:
 
@@ -85,6 +102,20 @@ QEMU prueft, ob RTEMS und die Anwendung starten, alle Threads angelegt werden
 und die Konsolenausgabe erscheint. Die echte GPIO-Flankenerkennung kann QEMU
 nicht vollstaendig pruefen, weil dort keine elektrische Verbindung zwischen
 GPIO4 und GPIO17 existiert.
+
+Fuer einen QEMU-Test mit simulierter Drahtbruecke:
+
+```bash
+make qemu-sim
+./startQemuRaspi gpio_blink_qemu_sim.exe
+```
+
+Dann startet zusaetzlich `Thread SIM`. Dieser beobachtet den von Thread A
+verwalteten GPIO4-Zustand und signalisiert bei einem Wechsel von AN nach AUS
+dieselbe fallende Flanke an Thread B, die auf echter Hardware ueber GPIO17
+ausgeloest wuerde. Dadurch steigt `Toggles GPIO18` auch in QEMU. Der
+Simulationsbuild verwendet standardmaessig `750 ms`, damit die Ausgabe fuer
+GPIO4 sichtbar zwischen `AN` und `AUS` wechselt.
 
 ## Raspberry-Pi-Test
 
@@ -123,8 +154,14 @@ werden:
 Nach einer gueltigen Eingabe erscheint zum Beispiel:
 
 ```text
+[UART] Eingabe gelesen: 500
 [INFO] Blinkintervall geaendert: 500 ms
 ```
+
+Die UART-Eingabe laeuft im Raw/No-Echo-Modus. Die Zeichen werden dadurch direkt
+vom Programm gelesen, aber nicht einzeln auf die Konsole zurueckgeschrieben.
+Erst nach Enter wird der vollstaendige Wert ausgegeben und verarbeitet. Dadurch
+werden Zahlen wie `500` nicht mehr durch sekundenweise Statuszeilen getrennt.
 
 ## Erwartete Ausgabe
 
@@ -137,9 +174,6 @@ Die Anwendung gibt jede Sekunde eine Statuszeile aus:
 Bei kleinerem Intervall steigt der Toggle-Zaehler schneller. Bei `250 ms`
 Intervall wird ungefaehr zweimal pro Sekunde getoggelt, bei `500 ms`
 ungefaehr einmal pro Sekunde und bei `1000 ms` ungefaehr alle zwei Sekunden.
-
-Falls UART-Eingaben und Statuszeilen in einer Zeile vermischt erscheinen, ist
-das kein Fehler. Eingabe und Ausgabe verwenden dieselbe serielle Konsole.
 
 ## Abgabe
 
