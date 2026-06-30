@@ -2,7 +2,7 @@
 
 ## Kurzbeschreibung
 
-Dieses Projekt enthaelt die Loesung zur BHT-RTEMS-Uebungsaufgabe fuer den
+Dieses Projekt enthaelt die Loesung zur RTEMS-Uebungsaufgabe fuer den
 Raspberry Pi 2 mit Breakout Board. Die Anwendung steuert drei GPIOs:
 
 | GPIO | Funktion |
@@ -20,15 +20,16 @@ toggelt GPIO18.
 | Datei | Zweck |
 | --- | --- |
 | `gpio_blink.c` | Vollstaendiger RTEMS-C-Quellcode |
-| `console_output.txt` | Konsolenlog fuer die Abgabe |
+| `console_output.txt` | Konsolenlog |
 | `Makefile` | Build-Konfiguration fuer `gpio_blink.exe` und `kernel.img` |
 | `kernel.img` | Fertig gebautes bootbares Raw-Image fuer den Raspberry Pi |
 | `startQemuRaspi` | Hilfsskript fuer den QEMU-Test |
 | `bcm2709-rpi-2-b.dtb` | Device Tree fuer den QEMU-Test |
-| `.gitignore` | Ignoriert erzeugte Build-Artefakte |
+| `protokoll_aufgabe_3.md` | Ausfuehrliches Protokoll des Loesungswegs |
+| `protokoll_aufgabe_3.pdf` | PDF-Version des Protokolls |
 
-Die Datei `gpio_blink.exe` wird nicht versioniert, sondern aus dem Quellcode
-erzeugt. `kernel.img` liegt zusaetzlich fertig gebaut fuer die Abgabe bei.
+Das Git enthaelt die fuer die Abgabe vorbereitete Projektfassung mit
+Quellcode, Build-Dateien, README, Konsolenlog und `kernel.img`.
 
 ## Umsetzung
 
@@ -49,9 +50,11 @@ Thread B erfolgt ueber ein zaehlendes RTEMS-Semaphor.
 ## Build
 
 Voraussetzung ist eine installierte RTEMS-7-Toolchain mit Raspberry-Pi-2-BSP.
-Der Build kann ueber das Makefile gestartet werden:
+Im Abgabeordner kann der normale Raspberry-Pi-Build ueber das Makefile gestartet
+werden:
 
 ```bash
+cd "/Users/s91684/Source Aufgabe 3/Git"
 make
 ```
 
@@ -67,22 +70,8 @@ make qemu-sim
 
 Dabei entstehen `gpio_blink_qemu_sim.exe` und `kernel_qemu_sim.img`. In diesem
 Build ist `ENABLE_QEMU_BRIDGE_SIM=1` gesetzt. Ausserdem wird das
-Standardintervall fuer die Simulation auf `750 ms` gesetzt. Dadurch trifft die
-Statusausgabe im Sekundentakt nicht immer dieselbe GPIO4-Phase. Der normale
+Standardintervall fuer die Simulation auf `750 ms` gesetzt. Der normale
 Pi-Build bleibt davon getrennt und nutzt weiterhin `500 ms`.
-
-Alternativ kann der Build manuell ausgefuehrt werden:
-
-```bash
-export PATH=/Users/s91684/r/opt/rtems/7/bin:$PATH
-export PKG_CONFIG_PATH=/Users/s91684/r/opt/rtems/7/lib/pkgconfig
-
-arm-rtems7-gcc $(pkg-config --cflags arm-rtems7-raspberrypi2) \
-  -O2 -g -Wall -Wextra \
-  -o gpio_blink.exe \
-  gpio_blink.c \
-  $(pkg-config --libs arm-rtems7-raspberrypi2)
-```
 
 Das bootbare Image wird aus der ELF-Datei erzeugt:
 
@@ -92,9 +81,10 @@ arm-rtems7-objcopy -O binary --strip-all gpio_blink.exe kernel.img
 
 ## QEMU-Test
 
-Der QEMU-Test kann mit dem Skript `startQemuRaspi` gestartet werden:
+Der normale QEMU-Test kann mit dem Skript `startQemuRaspi` gestartet werden:
 
 ```bash
+cd "/Users/s91684/Source Aufgabe 3/Git"
 ./startQemuRaspi gpio_blink.exe
 ```
 
@@ -113,9 +103,7 @@ make qemu-sim
 Dann startet zusaetzlich `Thread SIM`. Dieser beobachtet den von Thread A
 verwalteten GPIO4-Zustand und signalisiert bei einem Wechsel von AN nach AUS
 dieselbe fallende Flanke an Thread B, die auf echter Hardware ueber GPIO17
-ausgeloest wuerde. Dadurch steigt `Toggles GPIO18` auch in QEMU. Der
-Simulationsbuild verwendet standardmaessig `750 ms`, damit die Ausgabe fuer
-GPIO4 sichtbar zwischen `AN` und `AUS` wechselt.
+ausgeloest wuerde. Dadurch steigt `Toggles GPIO18` auch in QEMU.
 
 ## Raspberry-Pi-Test
 
@@ -151,6 +139,10 @@ werden:
 | `-` | Intervall verdoppeln |
 | `h` oder `?` | Hilfe anzeigen |
 
+Die UART-Eingabe laeuft im Raw/No-Echo-Modus. Die Zeichen werden direkt vom
+Programm gelesen, aber nicht einzeln auf die Konsole zurueckgeschrieben. Erst
+nach Enter wird der vollstaendige Wert ausgegeben und verarbeitet.
+
 Nach einer gueltigen Eingabe erscheint zum Beispiel:
 
 ```text
@@ -158,10 +150,15 @@ Nach einer gueltigen Eingabe erscheint zum Beispiel:
 [INFO] Blinkintervall geaendert: 500 ms
 ```
 
-Die UART-Eingabe laeuft im Raw/No-Echo-Modus. Die Zeichen werden dadurch direkt
-vom Programm gelesen, aber nicht einzeln auf die Konsole zurueckgeschrieben.
-Erst nach Enter wird der vollstaendige Wert ausgegeben und verarbeitet. Dadurch
-werden Zahlen wie `500` nicht mehr durch sekundenweise Statuszeilen getrennt.
+Im seriellen Monitor muss deshalb ein Zeilenende mitgesendet werden, z.B.
+`CR`, `LF` oder `CRLF`. Im Log sieht das beispielsweise so aus:
+
+```text
+---- Sent utf8 encoded message: "250\r" ----
+
+[UART] Eingabe gelesen: 250
+[INFO] Blinkintervall geaendert: 250 ms
+```
 
 ## Erwartete Ausgabe
 
@@ -174,17 +171,3 @@ Die Anwendung gibt jede Sekunde eine Statuszeile aus:
 Bei kleinerem Intervall steigt der Toggle-Zaehler schneller. Bei `250 ms`
 Intervall wird ungefaehr zweimal pro Sekunde getoggelt, bei `500 ms`
 ungefaehr einmal pro Sekunde und bei `1000 ms` ungefaehr alle zwei Sekunden.
-
-## Abgabe
-
-Fuer die Abgabe sind in diesem Ordner die geforderten Dateien enthalten:
-
-- `gpio_blink.c`
-- `console_output.txt`
-- `README.md`
-- `Makefile` als Build-Konfiguration fuer das Git-Repository
-- `kernel.img` als fertig gebautes bootbares Image
-
-Die Datei `gpio_blink.exe` kann mit `make` lokal neu gebaut werden.
-`kernel.img` liegt fertig gebaut bei und kann bei Bedarf ebenfalls mit `make`
-neu erzeugt werden.

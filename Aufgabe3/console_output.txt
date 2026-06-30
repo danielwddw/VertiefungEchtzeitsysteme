@@ -1,50 +1,52 @@
-250
+---- Opened the serial port COM8 ----
+[T= 419s] GPIO4: AUS | Toggles GPIO18: 1466 | Intervall:   100 ms
+[T= 420s] GPIO4: AUS | Toggles GPIO18: 1471 | Intervall:   100 ms
+[T= 421s] GPIO4: AUS | Toggles GPIO18: 1476 | Intervall:   100 ms
+[T= 422s] GPIO4: AUS | Toggles GPIO18: 1481 | Intervall:   100 ms
+[T= 423s] GPIO4: AUS | Toggles GPIO18: 1486 | Intervall:   100 ms
+[T= 424s] GPIO4: AUS | Toggles GPIO18: 1491 | Intervall:   100 ms
+[T= 425s] GPIO4: AUS | Toggles GPIO18: 1496 | Intervall:   100 ms
+---- Sent utf8 encoded message: "250\r" ----
+
+[UART] Eingabe gelesen: 250
 [INFO] Blinkintervall geaendert: 250 ms
-[T=  24s] GPIO4: AN  | Toggles GPIO18:   24 | Intervall:   250 ms
-[T=  25s] GPIO4: AUS | Toggles GPIO18:   26 | Intervall:   250 ms
-[T=  26s] GPIO4: AUS | Toggles GPIO18:   28 | Intervall:   250 ms
-[T=  27s] GPIO4: AUS | Toggles GPIO18:   30 | Intervall:   250 ms
-[T=  28s] GPIO4: AUS | Toggles GPIO18:   32 | Intervall:   250 ms
-[T=  29s] GPIO4: AUS | Toggles GPIO18:   34 | Intervall:   250 ms
-[T=  30s] GPIO4: AUS | Toggles GPIO18:   36 | Intervall:   250 ms
-[T=  31s] GPIO4: AUS | Toggles GPIO18:   38 | Intervall:   250 ms
-[T=  32s] GPIO4: AUS | Toggles GPIO18:   40 | Intervall:   250 ms
-5[T=  33s] GPIO4: AUS | Toggles GPIO18:   42 | Intervall:   250 ms
-00
-500
+[T= 426s] GPIO4: AN  | Toggles GPIO18: 1499 | Intervall:   250 ms
+[T= 427s] GPIO4: AN  | Toggles GPIO18: 1501 | Intervall:   250 ms
+[T= 428s] GPIO4: AN  | Toggles GPIO18: 1503 | Intervall:   250 ms
+[T= 429s] GPIO4: AN  | Toggles GPIO18: 1505 | Intervall:   250 ms
+[T= 430s] GPIO4: AN  | Toggles GPIO18: 1507 | Intervall:   250 ms
+[T= 431s] GPIO4: AN  | Toggles GPIO18: 1509 | Intervall:   250 ms
+[T= 432s] GPIO4: AN  | Toggles GPIO18: 1511 | Intervall:   250 ms
+---- Sent utf8 encoded message: "500\r" ----
+
+[UART] Eingabe gelesen: 500
 [INFO] Blinkintervall geaendert: 500 ms
-[T=  34s] GPIO4: AN  | Toggles GPIO18:   43 | Intervall:   500 ms
-[T=  35s] GPIO4: AN  | Toggles GPIO18:   44 | Intervall:   500 ms
-[T=  36s] GPIO4: AN  | Toggles GPIO18:   45 | Intervall:   500 ms
-[T=  37s] GPIO4: AN  | Toggles GPIO18:   46 | Intervall:   500 ms
-[T=  38s] GPIO4: AN  | Toggles GPIO18:   47 | Intervall:   500 ms
-[T=  39s] GPIO4: AN  | Toggles GPIO18:   48 | Intervall:   500 ms
-[T=  40s] GPIO4: AN  | Toggles GPIO18:   49 | Intervall:   500 ms
-[T=  41s] GPIO4: AN  | Toggles GPIO18:   50 | Intervall:   500 ms
-[T=  42s] GPIO4: AN  | Toggles GPIO18:   51 | Intervall:   500 ms
-75[T=  43s] GPIO4: AN  | Toggles GPIO18:   52 | Intervall:   500 ms
-0
-750
+[T= 433s] GPIO4: AUS | Toggles GPIO18: 1513 | Intervall:   500 ms
+[T= 434s] GPIO4: AUS | Toggles GPIO18: 1514 | Intervall:   500 ms
+[T= 435s] GPIO4: AUS | Toggles GPIO18: 1515 | Intervall:   500 ms
+[T= 436s] GPIO4: AUS | Toggles GPIO18: 1516 | Intervall:   500 ms
+[T= 437s] GPIO4: AUS | Toggles GPIO18: 1517 | Intervall:   500 ms
+[T= 438s] GPIO4: AUS | Toggles GPIO18: 1518 | Intervall:   500 ms
+[T= 439s] GPIO4: AUS | Toggles GPIO18: 1519 | Intervall:   500 ms
+---- Sent utf8 encoded message: "750\r" ----
+
+[UART] Eingabe gelesen: 750
 [INFO] Blinkintervall geaendert: 750 ms
-[T=  44s] GPIO4: AN  | Toggles GPIO18:   53 | Intervall:   750 ms
-[T=  45s] GPIO4: AUS | Toggles GPIO18:   54 | Intervall:   750 ms
-[T=  46s] GPIO4: AUS | Toggles GPIO18:   55 | Intervall:   750 ms
-[T=  47s] GPIO4: AN  | Toggles GPIO18:   55 | Intervall:   750 ms
-[T=  48s] GPIO4: AUS | Toggles GPIO18:   56 | Intervall:   750 ms
-[T=  49s] GPIO4: AUS | Toggles GPIO18:   57 | Intervall:   750 ms
-[T=  50s] GPIO4: AN  | Toggles GPIO18:   57 | Intervall:   750 ms
-[T=  51s] GPIO4: AUS | Toggles GPIO18:   58 | Intervall:   750 ms
-[T=  52s] GPIO4: AUS | Toggles GPIO18:   59 | Intervall:   750 ms
-10[T=  53s] GPIO4: AN  | Toggles GPIO18:   59 | Intervall:   750 ms
-00
-1000
+[T= 440s] GPIO4: AUS | Toggles GPIO18: 1520 | Intervall:   750 ms
+[T= 441s] GPIO4: AN  | Toggles GPIO18: 1520 | Intervall:   750 ms
+[T= 442s] GPIO4: AN  | Toggles GPIO18: 1521 | Intervall:   750 ms
+[T= 443s] GPIO4: AUS | Toggles GPIO18: 1522 | Intervall:   750 ms
+[T= 444s] GPIO4: AN  | Toggles GPIO18: 1522 | Intervall:   750 ms
+[T= 445s] GPIO4: AN  | Toggles GPIO18: 1523 | Intervall:   750 ms
+[T= 446s] GPIO4: AUS | Toggles GPIO18: 1524 | Intervall:   750 ms
+---- Sent utf8 encoded message: "1000\r" ----
+
+[UART] Eingabe gelesen: 1000
 [INFO] Blinkintervall geaendert: 1000 ms
-[T=  54s] GPIO4: AUS | Toggles GPIO18:   60 | Intervall:  1000 ms
-[T=  55s] GPIO4: AN  | Toggles GPIO18:   60 | Intervall:  1000 ms
-[T=  56s] GPIO4: AUS | Toggles GPIO18:   61 | Intervall:  1000 ms
-[T=  57s] GPIO4: AN  | Toggles GPIO18:   61 | Intervall:  1000 ms
-[T=  58s] GPIO4: AUS | Toggles GPIO18:   62 | Intervall:  1000 ms
-[T=  59s] GPIO4: AN  | Toggles GPIO18:   62 | Intervall:  1000 ms
-[T=  60s] GPIO4: AUS | Toggles GPIO18:   63 | Intervall:  1000 ms
-[T=  61s] GPIO4: AN  | Toggles GPIO18:   63 | Intervall:  1000 ms
-[T=  62s] GPIO4: AN  | Toggles GPIO18:   64 | Intervall:  1000 ms
+[T= 447s] GPIO4: AN  | Toggles GPIO18: 1524 | Intervall:  1000 ms
+[T= 448s] GPIO4: AUS | Toggles GPIO18: 1525 | Intervall:  1000 ms
+[T= 449s] GPIO4: AN  | Toggles GPIO18: 1525 | Intervall:  1000 ms
+[T= 450s] GPIO4: AUS | Toggles GPIO18: 1526 | Intervall:  1000 ms
+[T= 451s] GPIO4: AN  | Toggles GPIO18: 1526 | Intervall:  1000 ms
+[T= 452s] GPIO4: AUS | Toggles GPIO18: 1527 | Intervall:  1000 ms
+[T= 453s] GPIO4: AN  | Toggles GPIO18: 1527 | Intervall:  1000 ms
